@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Light War</title>
+<meta name="claude:search" content="Light War is a phone laser tag and AR drone shooter game with a solo mission and optional VR headset mode. Open it on Android Chrome, pick Red or Blue team, aim the camera crosshair at a friend wearing the enemy colour and tap FIRE. Neon sci-fi look with live team scores when friends join the same room code.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#05060d;--fg:#e8f0ff;--red:#ff2a4d;--blue:#2a7bff;--mut:#7d88a8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#hud{position:fixed;inset:0;pointer-events:none}
+.top{position:absolute;top:env(safe-area-inset-top,0px);left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:linear-gradient(#000a,#0000);font-weight:700;font-size:18px;text-shadow:0 0 8px #000}
+.r{color:var(--red)}.b{color:var(--blue)}
+#cross{position:absolute;left:50%;top:44%;width:84px;height:84px;margin:-42px 0 0 -42px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 12px #fff8;transition:all .12s}
+#cross:before,#cross:after{content:"";position:absolute;background:#fff;left:50%;top:50%}
+#cross:before{width:2px;height:22px;margin:-11px 0 0 -1px}#cross:after{width:22px;height:2px;margin:-1px 0 0 -11px}
+#cross.lock{border-color:var(--c);box-shadow:0 0 24px var(--c);transform:scale(.8)}
+#beam{position:absolute;left:50%;bottom:0;width:6px;height:56%;margin-left:-3px;background:linear-gradient(var(--c),#0000);opacity:0;transform-origin:bottom}
+#beam.on{animation:z .25s}@keyframes z{0%{opacity:1}100%{opacity:0}}
+#feed{position:absolute;left:14px;top:calc(60px + env(safe-area-inset-top,0px));font-size:14px;line-height:1.5;text-shadow:0 0 6px #000}
+#msg{position:absolute;left:0;right:0;top:30%;text-align:center;font-size:44px;font-weight:900;opacity:0;text-shadow:0 0 20px var(--c);color:var(--c)}
+#msg.on{animation:z .8s}
+#fire{position:absolute;right:22px;bottom:calc(30px + env(safe-area-inset-bottom,0px));width:116px;height:116px;border-radius:50%;border:3px solid #fff;background:radial-gradient(var(--c),#000a);color:#fff;font-weight:900;font-size:20px;pointer-events:auto;box-shadow:0 0 28px var(--c)}
+#fire:active{transform:scale(.92)}
+#lobby{position:fixed;inset:0;background:radial-gradient(circle at 50% 0,#14204a,var(--bg) 60%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;overflow:auto}
+h1{margin:0;font-size:40px;letter-spacing:4px;text-shadow:0 0 18px var(--blue)}
+input{width:100%;max-width:300px;padding:12px;border-radius:10px;border:1px solid #334;background:#0b0f20;color:#fff;font-size:17px;text-align:center}
+.teams{display:flex;gap:12px}
+.tb{padding:14px 26px;border-radius:12px;border:2px solid #334;background:#0b0f20;color:#fff;font-weight:800;font-size:17px}
+.tb.sel.red{border-color:var(--red);box-shadow:0 0 18px var(--red)}.tb.sel.blue{border-color:var(--blue);box-shadow:0 0 18px var(--blue)}
+#go{padding:14px 44px;border-radius:12px;border:0;background:#fff;color:#000;font-weight:900;font-size:18px}
+#ov{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+.solo .top,.solo #cross,.solo #feed{display:none}.vr #fire{display:none}
+#v2{display:none}.vr video{width:50%}.vr #v2{display:block;left:50%}
+.chk{color:var(--mut);font-size:14px}
+.alt{padding:14px 30px;border-radius:12px;border:2px solid var(--blue);background:#0b0f20;color:#fff;font-weight:900;font-size:17px;box-shadow:0 0 16px var(--blue)}
+small{color:var(--mut);max-width:320px;line-height:1.5}
+</style>
+</head>
+<body>
+<video id="v" playsinline muted autoplay></video><video id="v2" playsinline muted autoplay></video><canvas id="ov"></canvas>
+<div id="hud" hidden>
+  <div class="top"><span class="r" id="sr">RED 0</span><span id="st">Solo</span><span class="b" id="sb">BLUE 0</span></div>
+  <div id="feed"></div><div id="cross"></div><div id="beam"></div><div id="msg"></div>
+  <button id="fire">FIRE</button>
+</div>
+<div id="lobby">
+  <h1>LIGHT WAR</h1>
+  <input id="nm" placeholder="Your name" maxlength="12">
+  <div class="teams"><button class="tb red sel" data-t="red">RED</button><button class="tb blue" data-t="blue">BLUE</button></div>
+  <input id="rc" placeholder="Room code (same for all friends)" maxlength="8">
+  <button id="go">START vs FRIENDS</button>
+  <button class="alt" id="solo">SOLO MISSION</button>
+  <label class="chk"><input type="checkbox" id="vrc" style="width:auto"> VR headset mode (landscape, Cardboard style)</label>
+  <small>Wear or hold something bright in your team colour, like a red or blue light, shirt or glow stick. Aim at a friend wearing the other colour and tap FIRE. Dim rooms work best for glowing lights. Solo mission needs no friends: drones appear around you in the room, so turn your body to find and shoot them.</small>
+  <small id="net"></small>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let team="red",name="Player",room=null,solo=true,score={red:0,blue:0},mine=0,lastFire=0,locked=false;
+const COL={red:"#ff2a4d",blue:"#2a7bff"};
+document.querySelectorAll(".tb").forEach(b=>b.onclick=()=>{team=b.dataset.t;document.querySelectorAll(".tb").forEach(x=>x.classList.toggle("sel",x===b))});
+const cv=document.createElement("canvas");cv.width=64;cv.height=48;const cx=cv.getContext("2d",{willReadFrequently:true});
+const enemy=()=>team==="red"?"blue":"red";
+function isCol(r,g,b,t){return t==="red"?(r>140&&r>g*1.8&&r>b*1.7):(b>130&&b>r*1.6&&b>g*1.2)}
+function scan(){
+  const v=$("v");if(!v.videoWidth)return 0;
+  cx.drawImage(v,0,0,64,48);
+  const d=cx.getImageData(24,18,16,16).data;let n=0;
+  for(let i=0;i<d.length;i+=4)if(isCol(d[i],d[i+1],d[i+2],enemy()))n++;
+  return n;
+}
+setInterval(()=>{if($("hud").hidden||mode==='solo')return;locked=scan()>=6;const c=$("cross");c.classList.toggle("lock",locked)},140);
+let ac;function beep(f,t){try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;o.type="sawtooth";g.gain.value=.15;o.connect(g);g.connect(ac.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+t);o.stop(ac.currentTime+t)}catch(e){}}
+function flash(txt,c){const m=$("msg");m.textContent=txt;m.style.setProperty("--c",c);m.classList.remove("on");void m.offsetWidth;m.classList.add("on")}
+function feed(t,c){const f=$("feed"),d=document.createElement("div");d.textContent=t;d.style.color=c;f.appendChild(d);while(f.children.length>4)f.removeChild(f.firstChild);setTimeout(()=>d.remove(),6000)}
+function draw(){$("sr").textContent="RED "+score.red;$("sb").textContent="BLUE "+score.blue}
+function fire(){
+  const now=Date.now();if(now-lastFire<450)return;lastFire=now;
+  const hit=scan()>=6;
+  const bm=$("beam");bm.style.setProperty("--c",COL[team]);bm.classList.remove("on");void bm.offsetWidth;bm.classList.add("on");
+  beep(hit?880:420,.18);if(navigator.vibrate)navigator.vibrate(hit?[60,40,60]:30);
+  if(hit){mine++;flash("TAGGED!",COL[team]);
+    if(room)room.emit("tag",{n:name.slice(0,12),t:team}).catch(()=>{});
+    if(solo){score[team]++;draw();feed("You tagged a "+enemy()+" player",COL[team])}
+  }
+}
+function onTag(m){const d=m.data||{};if(d.t!=="red"&&d.t!=="blue")return;score[d.t]++;draw();feed(String(d.n||"Someone").slice(0,12)+" tagged "+(d.t==="red"?"blue":"red"),COL[d.t]);if(d.t!==team&&!m.isMe){if(navigator.vibrate)navigator.vibrate([200,80,200]);beep(180,.3)}}
+async function connect(code){
+  try{
+    const r=await claude.use("room");if(!r)return false;
+    room=await r.join("g"+(code||"lobby").toLowerCase().replace(/[^a-z0-9]/g,""));
+    room.on("tag",onTag);
+    await room.presence({n:name,t:team});
+    const upd=()=>{const p=room.peers().length;$("st").textContent="Live · "+p+" player"+(p===1?"":"s")};
+    room.onPeers(upd);upd();solo=false;return true;
+  }catch(e){room=null;solo=true;return false}
+}
+let mode="pvp";
+async function start(m){
+  mode=m;name=($("nm").value.trim()||"Player").slice(0,12);
+  try{
+    const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+    $("v").srcObject=st;$("v2").srcObject=st;
+  }catch(e){$("net").textContent="Camera blocked. Allow camera access in Chrome site settings and try again.";return}
+  $("lobby").hidden=true;$("hud").hidden=false;
+  document.documentElement.style.setProperty("--c",COL[team]);
+  $("fire").style.setProperty("--c",m==="solo"?"#2a7bff":COL[team]);$("cross").style.setProperty("--c",COL[enemy()]);
+  if(m==="solo"){
+    document.body.classList.add("solo");S.vr=$("vrc").checked;document.body.classList.toggle("vr",S.vr);
+    try{await document.documentElement.requestFullscreen()}catch(e){}
+    if(S.vr){try{await screen.orientation.lock("landscape")}catch(e){}}
+    try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
+    addEventListener("deviceorientation",onOri);
+    try{S.best=+localStorage.getItem("lw_best")||0}catch(e){}
+    size();restart();return;
+  }
+  draw();
+  const ok=await connect($("rc").value.trim());
+  if(!ok)$("st").textContent="Solo";
+}
+$("go").onclick=()=>start("pvp");$("solo").onclick=()=>start("solo");
+
+/* ---------- SOLO MISSION: drones around you, aimed with the phone gyro ---------- */
+const S={yaw:0,pitch:0,sensor:false,en:[],hp:100,wave:0,score:0,best:0,over:false,vr:false,flash:0,banner:0,beam:0};
+const vib=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function wrap(a){a%=360;if(a>180)a-=360;if(a<-180)a+=360;return a}
+function onOri(e){
+  if(e.alpha==null)return;const r=Math.PI/180,a=e.alpha*r,b=e.beta*r,g=e.gamma*r;
+  const fx=-(Math.cos(a)*Math.sin(g)+Math.sin(a)*Math.sin(b)*Math.cos(g));
+  const fy=-(Math.sin(a)*Math.sin(g)-Math.cos(a)*Math.sin(b)*Math.cos(g));
+  const fz=-(Math.cos(b)*Math.cos(g));
+  S.yaw=Math.atan2(fx,fy)/r;S.pitch=Math.asin(Math.max(-1,Math.min(1,fz)))/r;S.sensor=true;
+}
+addEventListener("pointermove",e=>{if(mode==="solo"&&!S.sensor&&e.buttons){S.yaw-=(e.movementX||0)*.25;S.pitch+=(e.movementY||0)*.25}});
+function nextWave(){
+  S.wave++;S.banner=2;const n=Math.min(2+S.wave,9);
+  for(let i=0;i<n;i++)S.en.push({yaw:S.yaw+(i===0?rnd(-35,35):rnd(-180,180)),pitch:rnd(-5,30),t:0,ph:rnd(0,6),hp:S.wave>2&&Math.random()<.3?2:1,charge:rnd(0,.5),hit:0});
+}
+function restart(){S.hp=100;S.wave=0;S.score=0;S.en=[];S.over=false;nextWave()}
+function fireSolo(){
+  if(S.over){restart();return}
+  const now=Date.now();if(now-lastFire<300)return;lastFire=now;beep(520,.12);vib(25);S.beam=.15;
+  let best=null,bd=7;
+  for(const e of S.en){const dx=wrap(e.yaw-S.yaw)*Math.cos(S.pitch*Math.PI/180),d=Math.hypot(dx,e.pitch-S.pitch);if(d<bd){bd=d;best=e}}
+  if(best){best.hp--;best.hit=1;beep(900,.15);vib([40,30,40]);if(best.hp<=0){S.en.splice(S.en.indexOf(best),1);S.score+=100}}
+}
+const ov=$("ov"),oc=ov.getContext("2d");
+function size(){const d=devicePixelRatio||1;ov.width=innerWidth*d;ov.height=innerHeight*d;oc.setTransform(d,0,0,d,0,0)}
+addEventListener("resize",size);size();
+function eye(x0,w,h){
+  const ppd=Math.max(w,h)/65,mx=w/2,my=h/2;let aimed=false;
+  oc.save();oc.beginPath();oc.rect(x0,0,w,h);oc.clip();oc.translate(x0,0);
+  for(const e of S.en){
+    const dx=wrap(e.yaw-S.yaw),dy=e.pitch-S.pitch,sx=mx+dx*ppd,sy=my-dy*ppd;
+    if(Math.hypot(dx*Math.cos(S.pitch*Math.PI/180),dy)<7)aimed=true;
+    if(Math.abs(sx-mx)>w/2+30||Math.abs(sy-my)>h/2+30){
+      const ex=Math.max(16,Math.min(w-16,sx)),ey=Math.max(16,Math.min(h-16,sy));
+      oc.fillStyle="#ff2a4d";oc.globalAlpha=.8;oc.beginPath();oc.arc(ex,ey,8,0,7);oc.fill();oc.globalAlpha=1;continue}
+    const r=6*ppd*(1+.05*Math.sin(e.t*6));
+    oc.shadowBlur=22;oc.shadowColor=e.hit>0?"#fff":"#ff2ad4";oc.lineWidth=4;oc.strokeStyle=e.hit>0?"#fff":"#ff2ad4";
+    oc.beginPath();for(let k=0;k<6;k++){const a=k*Math.PI/3+e.t;oc.lineTo(sx+r*Math.cos(a),sy+r*Math.sin(a))}oc.closePath();oc.stroke();
+    oc.fillStyle=e.hp>1?"#ffd02a":"#2affd4";oc.beginPath();oc.arc(sx,sy,r*.35,0,7);oc.fill();
+    oc.strokeStyle="#ff2a4d";oc.beginPath();oc.arc(sx,sy,r*1.3,-Math.PI/2,-Math.PI/2+6.283*e.charge);oc.stroke();
+  }
+  oc.shadowBlur=0;
+  oc.strokeStyle=aimed?"#ff2a4d":"#fff";oc.lineWidth=2;oc.beginPath();oc.arc(mx,my,28,0,7);
+  oc.moveTo(mx-40,my);oc.lineTo(mx-14,my);oc.moveTo(mx+14,my);oc.lineTo(mx+40,my);oc.moveTo(mx,my-40);oc.lineTo(mx,my-14);oc.moveTo(mx,my+14);oc.lineTo(mx,my+40);oc.stroke();
+  if(S.beam>0){oc.strokeStyle="#2a7bff";oc.lineWidth=6;oc.beginPath();oc.moveTo(mx,h);oc.lineTo(mx,my);oc.stroke()}
+  if(S.flash>0){oc.fillStyle="rgba(255,30,60,"+S.flash*.4+")";oc.fillRect(0,0,w,h)}
+  oc.fillStyle="#fff";oc.font="bold 15px system-ui";oc.textAlign="left";oc.fillText("WAVE "+S.wave+"   SCORE "+S.score+"   BEST "+Math.max(S.best,S.score),12,h*.07+16);
+  oc.fillStyle="#334";oc.fillRect(12,h*.07+26,w*.4,9);oc.fillStyle=S.hp>40?"#2affd4":"#ff2a4d";oc.fillRect(12,h*.07+26,w*.4*S.hp/100,9);
+  oc.textAlign="center";
+  if(S.banner>0){oc.font="900 34px system-ui";oc.fillStyle="#fff";oc.fillText("WAVE "+S.wave,mx,h*.28)}
+  if(S.over){oc.fillStyle="#000a";oc.fillRect(0,0,w,h);oc.fillStyle="#ff2a4d";oc.font="900 36px system-ui";oc.fillText("GAME OVER",mx,my-10);oc.fillStyle="#fff";oc.font="16px system-ui";oc.fillText("Score "+S.score+" · tap to play again",mx,my+24)}
+  oc.restore();
+}
+let lt=0;
+function loop(ts){
+  requestAnimationFrame(loop);if(mode!=="solo"||$("hud").hidden)return;
+  const dt=Math.min(.05,(ts-lt)/1000||0);lt=ts;
+  if(!S.over){
+    for(const e of S.en){
+      e.t+=dt;e.yaw+=Math.sin(e.t*.8+e.ph)*6*dt;e.pitch=Math.max(-15,Math.min(45,e.pitch+Math.cos(e.t*.6+e.ph)*2*dt));e.hit=Math.max(0,e.hit-dt*4);
+      e.charge+=dt/Math.max(1.6,4-S.wave*.25);
+      if(e.charge>=1){e.charge=0;S.hp-=10;S.flash=1;vib(150);beep(150,.25)}
+    }
+    if(S.hp<=0){S.hp=0;S.over=true;if(S.score>S.best){S.best=S.score;try{localStorage.setItem("lw_best",S.best)}catch(e){}}}
+    else if(!S.en.length)nextWave();
+  }
+  S.flash=Math.max(0,S.flash-dt*2);S.banner=Math.max(0,S.banner-dt);S.beam=Math.max(0,S.beam-dt);
+  oc.clearRect(0,0,innerWidth,innerHeight);
+  if(S.vr){eye(0,innerWidth/2,innerHeight);eye(innerWidth/2,innerWidth/2,innerHeight)}else eye(0,innerWidth,innerHeight);
+}
+requestAnimationFrame(loop);
+document.addEventListener("pointerdown",e=>{if(mode==="solo"&&!$("hud").hidden&&(S.vr||S.over)&&e.target.id!=="fire")fireSolo()});
+$("fire").addEventListener("pointerdown",e=>{e.preventDefault();mode==="solo"?fireSolo():fire()});
+</script>
+</body>
+</html>
